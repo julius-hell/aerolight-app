@@ -213,6 +213,9 @@ final class WindowListViewModel: ObservableObject {
                 }
             }
             return true
+        case 53: // escape
+            NSApplication.shared.terminate(nil)
+            return true
         default:
             return false
         }

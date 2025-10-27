@@ -10,6 +10,8 @@ import AppKit
 
 @main
 struct aerolight_appApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
+    
     var body: some Scene {
         WindowGroup {
             ContentView()
@@ -43,6 +45,30 @@ struct aerolight_appApp: App {
             
             // Center the window on screen
             window.center()
+            
+            // Set up window delegate to detect unfocus
+            let delegate = WindowDelegate()
+            window.delegate = delegate
+            // Keep the delegate alive by storing it
+            objc_setAssociatedObject(window, "windowDelegate", delegate, .OBJC_ASSOCIATION_RETAIN)
         }
+    }
+}
+
+// MARK: - App Delegate
+
+class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidResignActive(_ notification: Notification) {
+        // Quit when the app loses focus
+        NSApplication.shared.terminate(nil)
+    }
+}
+
+// MARK: - Window Delegate
+
+class WindowDelegate: NSObject, NSWindowDelegate {
+    func windowDidResignKey(_ notification: Notification) {
+        // Quit when the window loses focus
+        NSApplication.shared.terminate(nil)
     }
 }
