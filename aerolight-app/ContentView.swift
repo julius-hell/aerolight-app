@@ -11,10 +11,11 @@ import Combine
 
 struct ContentView: View {
     @StateObject private var viewModel = WindowListViewModel()
+    @FocusState private var isSearchFocused: Bool
 
     var body: some View {
-        VStack(spacing: 12) {
-            // Search field with Spotlight-like styling
+        VStack(spacing: 0) {
+            // Search field with Spotlight-like styling - Fixed at top
             HStack(spacing: 10) {
                 Image(systemName: "magnifyingglass")
                     .foregroundColor(.secondary)
@@ -22,11 +23,13 @@ struct ContentView: View {
                 TextField("Search", text: $viewModel.searchText)
                     .textFieldStyle(.plain)
                     .font(.system(size: 24))
+                    .focused($isSearchFocused)
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
             .background(Color.black.opacity(0.05))
             .cornerRadius(8)
+            .padding(.bottom, 8)
 
             // The list of windows with scroll-to-selection
             if viewModel.filteredWindows.isEmpty {
@@ -50,7 +53,7 @@ struct ContentView: View {
                     }
                     .listStyle(.plain)
                     .scrollContentBackground(.hidden)
-                    .frame(maxHeight: 400)
+                    .frame(height: 400)
                     .onChange(of: viewModel.selectedIndex) { oldValue, newValue in
                         guard let idx = newValue else { return }
                         withAnimation {
@@ -61,12 +64,14 @@ struct ContentView: View {
             }
         }
         .padding(16)
-        .frame(width: 650, height: 400)
+        .frame(width: 650)
         .background(VisualEffectBlur(material: .hudWindow, blendingMode: .behindWindow))
         .task {
             // Start monitoring keys and load windows
             viewModel.startKeyMonitor()
             await viewModel.load()
+            // Auto-focus the search field
+            isSearchFocused = true
         }
         .onDisappear {
             viewModel.stopKeyMonitor()
