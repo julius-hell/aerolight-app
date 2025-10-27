@@ -32,32 +32,34 @@ struct ContentView: View {
             .padding(.bottom, 8)
 
             // The list of windows with scroll-to-selection
-            if viewModel.filteredWindows.isEmpty {
-                Text("No windows found")
-                    .foregroundColor(.secondary)
-                    .padding()
-            } else {
-                ScrollViewReader { proxy in
-                    List {
-                        ForEach(Array(viewModel.filteredWindows.enumerated()), id: \.0) { index, window in
-                            WindowRow(window: window, isSelected: viewModel.selectedIndex == index)
-                                .id(index)
-                                .contentShape(Rectangle())
-                                .onTapGesture {
-                                    viewModel.selectedIndex = index
-                                }
-                                .listRowSeparator(.hidden)
-                                .listRowInsets(EdgeInsets(top: 2, leading: 8, bottom: 2, trailing: 8))
-                                .listRowBackground(Color.clear)
+            if !viewModel.isLoading {
+                if viewModel.filteredWindows.isEmpty {
+                    Text("No windows found")
+                        .foregroundColor(.secondary)
+                        .padding()
+                } else {
+                    ScrollViewReader { proxy in
+                        List {
+                            ForEach(Array(viewModel.filteredWindows.enumerated()), id: \.0) { index, window in
+                                WindowRow(window: window, isSelected: viewModel.selectedIndex == index)
+                                    .id(index)
+                                    .contentShape(Rectangle())
+                                    .onTapGesture {
+                                        viewModel.selectedIndex = index
+                                    }
+                                    .listRowSeparator(.hidden)
+                                    .listRowInsets(EdgeInsets(top: 2, leading: 8, bottom: 2, trailing: 8))
+                                    .listRowBackground(Color.clear)
+                            }
                         }
-                    }
-                    .listStyle(.plain)
-                    .scrollContentBackground(.hidden)
-                    .frame(height: 400)
-                    .onChange(of: viewModel.selectedIndex) { oldValue, newValue in
-                        guard let idx = newValue else { return }
-                        withAnimation {
-                            proxy.scrollTo(idx, anchor: .center)
+                        .listStyle(.plain)
+                        .scrollContentBackground(.hidden)
+                        .frame(height: 400)
+                        .onChange(of: viewModel.selectedIndex) { oldValue, newValue in
+                            guard let idx = newValue else { return }
+                            withAnimation {
+                                proxy.scrollTo(idx, anchor: .center)
+                            }
                         }
                     }
                 }
@@ -121,6 +123,7 @@ final class WindowListViewModel: ObservableObject {
     @Published var windows: [AerospaceWindow] = []
     @Published var searchText: String = ""
     @Published var selectedIndex: Int? = nil
+    @Published var isLoading: Bool = true
 
     private var eventMonitor: Any?
     private var cancellables = Set<AnyCancellable>()
@@ -160,6 +163,7 @@ final class WindowListViewModel: ObservableObject {
     }
 
     func load() async {
+        isLoading = true
         do {
             let result = try await listAerospaceWindows()
             print("✅ Loaded \(result.count) windows from aerospace")
@@ -178,6 +182,7 @@ final class WindowListViewModel: ObservableObject {
             windows = []
             selectedIndex = nil
         }
+        isLoading = false
     }
 
     func moveSelection(up: Bool) {
@@ -210,9 +215,53 @@ final class WindowListViewModel: ObservableObject {
                 let window = filteredWindows[idx]
                 Task {
                     do {
-                        try await focusAerospaceWindow(windowID: window.windowID)
+                        // Prevent auto-termination during focus
+                        await MainActor.run {
+                            AppDelegate.isFocusingWindow = true
+                        }
+                        
+                        // First, explicitly activate the target app
+                        await MainActor.run {
+                            let runningApps = NSWorkspace.shared.runningApplications
+                            if let targetApp = runningApps.first(where: { $0.localizedName == window.appName }) {
+                                print("🚀 Activating app: \(window.appName)")
+                                targetApp.activate(options: [.activateIgnoringOtherApps])
+                            }
+                        }
+                        
+                        // Small delay to let the app activation start
+                        try await Task.sleep(nanoseconds: 150_000_000) // 150ms
+                        
+                        // Then focus the specific window using aerospace
+                        try await focusAerospaceWindow(windowID: window.windowID, appName: window.appName)
+                        
+                        // Wait for workspace switch to complete
+                        try await Task.sleep(nanoseconds: 700_000_000) // 700ms for workspace switches
+                        
+                        // Focus again to ensure it sticks after workspace switch
+                        try await focusAerospaceWindow(windowID: window.windowID, appName: window.appName)
+                        
+                        // Small delay after second focus
+                        try await Task.sleep(nanoseconds: 200_000_000) // 200ms
+                        
+                        // Deactivate our app before quitting so macOS doesn't try to switch focus
+                        await MainActor.run {
+                            NSApp.deactivate()
+                        }
+                        
+                        // Brief delay to let deactivation complete
+                        try await Task.sleep(nanoseconds: 100_000_000) // 100ms
+                        
+                        // Now quit the app
+                        await MainActor.run {
+                            NSApplication.shared.terminate(nil)
+                        }
                     } catch {
                         print("Failed to focus window \(window.windowID): \(error)")
+                        // Re-enable auto-termination on error
+                        await MainActor.run {
+                            AppDelegate.isFocusingWindow = false
+                        }
                     }
                 }
             }
