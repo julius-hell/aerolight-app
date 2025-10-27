@@ -13,45 +13,56 @@ struct ContentView: View {
     @StateObject private var viewModel = WindowListViewModel()
 
     var body: some View {
-        VStack(spacing: 8) {
-            HStack(spacing: 8) {
+        VStack(spacing: 12) {
+            // Search field with Spotlight-like styling
+            HStack(spacing: 10) {
                 Image(systemName: "magnifyingglass")
                     .foregroundColor(.secondary)
+                    .font(.system(size: 20))
                 TextField("Search", text: $viewModel.searchText)
                     .textFieldStyle(.plain)
-                    .font(.largeTitle)
+                    .font(.system(size: 24))
             }
-            .padding(8)
-            .background(Color(NSColor.controlBackgroundColor))
-            .cornerRadius(6)
-            .overlay(
-                RoundedRectangle(cornerRadius: 6)
-                    .stroke(Color(NSColor.separatorColor), lineWidth: 0.5)
-            )
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .background(Color.black.opacity(0.05))
+            .cornerRadius(8)
 
             // The list of windows with scroll-to-selection
-            ScrollViewReader { proxy in
-                List {
-                    ForEach(Array(viewModel.filteredWindows.enumerated()), id: \.0) { index, window in
-                        WindowRow(window: window, isSelected: viewModel.selectedIndex == index)
-                            .id(index)
-                            .contentShape(Rectangle())
-                            .onTapGesture {
-                                viewModel.selectedIndex = index
-                            }
+            if viewModel.filteredWindows.isEmpty {
+                Text("No windows found")
+                    .foregroundColor(.secondary)
+                    .padding()
+            } else {
+                ScrollViewReader { proxy in
+                    List {
+                        ForEach(Array(viewModel.filteredWindows.enumerated()), id: \.0) { index, window in
+                            WindowRow(window: window, isSelected: viewModel.selectedIndex == index)
+                                .id(index)
+                                .contentShape(Rectangle())
+                                .onTapGesture {
+                                    viewModel.selectedIndex = index
+                                }
+                                .listRowSeparator(.hidden)
+                                .listRowInsets(EdgeInsets(top: 2, leading: 8, bottom: 2, trailing: 8))
+                                .listRowBackground(Color.clear)
+                        }
                     }
-                }
-                .listStyle(.plain)
-                .frame(minHeight: 200)
-                .onChange(of: viewModel.selectedIndex) { oldValue, newValue in
-                    guard let idx = newValue else { return }
-                    withAnimation {
-                        proxy.scrollTo(idx, anchor: .center)
+                    .listStyle(.plain)
+                    .scrollContentBackground(.hidden)
+                    .frame(maxHeight: 400)
+                    .onChange(of: viewModel.selectedIndex) { oldValue, newValue in
+                        guard let idx = newValue else { return }
+                        withAnimation {
+                            proxy.scrollTo(idx, anchor: .center)
+                        }
                     }
                 }
             }
         }
-        .padding()
+        .padding(16)
+        .frame(width: 650, height: 400)
+        .background(VisualEffectBlur(material: .hudWindow, blendingMode: .behindWindow))
         .task {
             // Start monitoring keys and load windows
             viewModel.startKeyMonitor()
@@ -73,22 +84,23 @@ fileprivate struct WindowRow: View {
         HStack {
             Text(window.workspace)
                 .font(.caption)
-                .foregroundColor(.secondary)
+                .foregroundColor(.gray)
             VStack(alignment: .leading, spacing: 2) {
                 Text(window.appName)
                     .font(.headline)
+                    .foregroundColor(.primary)
                 if !window.windowTitle.isEmpty {
                     Text(window.windowTitle)
                         .font(.subheadline)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(.gray)
                         .lineLimit(1)
                 }
             }
             Spacer()
         }
         .padding(.vertical, 6)
-        .padding(.horizontal, 4)
-        .background(isSelected ? Color.accentColor.opacity(0.2) : Color.clear)
+        .padding(.horizontal, 8)
+        .background(isSelected ? Color.accentColor.opacity(0.3) : Color.clear)
         .cornerRadius(6)
     }
 }
@@ -141,7 +153,10 @@ final class WindowListViewModel: ObservableObject {
     func load() async {
         do {
             let result = try await listAerospaceWindows()
+            print("✅ Loaded \(result.count) windows from aerospace")
             windows = result
+            print("📝 Window list: \(windows.map { "\($0.appName) - \($0.windowTitle)" })")
+            print("🔍 Filtered windows count: \(filteredWindows.count)")
             // reset selection
             if !filteredWindows.isEmpty {
                 selectedIndex = 0
@@ -150,7 +165,7 @@ final class WindowListViewModel: ObservableObject {
             }
         } catch {
             // For now, print error — you may want to show UI feedback
-            print("Failed to load aerospace windows: \(error)")
+            print("❌ Failed to load aerospace windows: \(error)")
             windows = []
             selectedIndex = nil
         }
@@ -228,6 +243,26 @@ final class WindowListViewModel: ObservableObject {
     }
 }
 
+
+// MARK: - Visual Effect Blur
+
+struct VisualEffectBlur: NSViewRepresentable {
+    var material: NSVisualEffectView.Material
+    var blendingMode: NSVisualEffectView.BlendingMode
+    
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        view.material = material
+        view.blendingMode = blendingMode
+        view.state = .active
+        return view
+    }
+    
+    func updateNSView(_ nsView: NSVisualEffectView, context: Context) {
+        nsView.material = material
+        nsView.blendingMode = blendingMode
+    }
+}
 
 #Preview {
     ContentView()
