@@ -99,6 +99,10 @@ fileprivate struct WindowRow: View {
                         .font(.subheadline)
                         .foregroundColor(.gray)
                         .lineLimit(1)
+                } else {
+                    Text("-")
+                        .font(.subheadline)
+                        .foregroundColor(.gray)
                 }
             }
             Spacer()

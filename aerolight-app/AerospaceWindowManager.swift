@@ -142,9 +142,7 @@ public func listAerospaceWindowsSync() -> Result<[AerospaceWindow], Error> {
 }
 
 /// Focuses a window by its id using the `aerospace` CLI.
-///
-/// Assumption: The `aerospace` tool provides a subcommand to focus a window by id. I'm using
-/// `aerospace focus-window <id>` here. If the actual command differs, update the arguments accordingly.
+/// Uses the command: `aerospace focus --window-id <id>`
 public func focusAerospaceWindow(windowID: Int) async throws {
     return try await withCheckedThrowingContinuation { continuation in
         DispatchQueue.global(qos: .userInitiated).async {
@@ -172,7 +170,7 @@ public func focusAerospaceWindow(windowID: Int) async throws {
                 
                 let process = Process()
                 process.executableURL = URL(fileURLWithPath: executablePath)
-                process.arguments = ["focus-window", "\(windowID)"]
+                process.arguments = ["focus", "--window-id", "\(windowID)"]
 
                 let stderrPipe = Pipe()
                 process.standardError = stderrPipe
