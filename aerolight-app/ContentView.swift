@@ -230,7 +230,17 @@ final class WindowListViewModel: ObservableObject {
                         }
                         
                         // Small delay to let the app activation start
-                        try await Task.sleep(nanoseconds: 150_000_000) // 150ms
+                        try await Task.sleep(nanoseconds: 50_000_000) // 50ms
+                        
+                        // Hide our window now that target app is activating
+                        await MainActor.run {
+                            if let window = NSApp.windows.first {
+                                window.orderOut(nil)
+                            }
+                        }
+                        
+                        // Brief additional delay
+                        try await Task.sleep(nanoseconds: 50_000_000) // 50ms
                         
                         // Then focus the specific window using aerospace
                         try await focusAerospaceWindow(windowID: window.windowID, appName: window.appName)
