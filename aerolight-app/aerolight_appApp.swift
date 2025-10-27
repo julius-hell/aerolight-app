@@ -43,7 +43,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 
                 // Add rounded corners
                 window.contentView?.wantsLayer = true
-                window.contentView?.layer?.cornerRadius = 12
+                window.contentView?.layer?.cornerRadius = 6
                 window.contentView?.layer?.masksToBounds = true
                 
                 // Center the window on screen
